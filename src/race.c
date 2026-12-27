@@ -113,7 +113,7 @@ static void player(Race*r,int keys,int pressed){
   }
   /* ostacoli a bordo pista (gomme, rocce, tronchi, palme, cartelli, pubblico) */
   if(!c->h){
-    s32 sm=c->s%TRACKL; int sg=sm>>10, hit=-1;
+    s32 sm=c->s%TRACKL; int sg=sm>>10, hit=-1; s32 mv=0;
     for(int k=-1;k<=1;k++){ int i=wrapseg(sg+k);
       for(int j=SOLSTART[i];j<SOLSTART[i+1];j++){
         s32 ds_=sm-i*SEGL; if(ds_>TRACKL/2)ds_-=TRACKL; if(ds_<-TRACKL/2)ds_+=TRACKL;
@@ -122,9 +122,11 @@ static void player(Race*r,int keys,int pressed){
         s32 od=SOLD[j], reach=SOLR[j]+(CARW_>>1), gap=c->d-od; if(gap<0)gap=-gap;
         if(gap>=reach)continue;
         int in=od>0?-1:1;                      /* si viene respinti verso la strada */
-        { s32 push=reach-gap; if(push>U(0.55))push=U(0.55); c->d+=in*push; } hit=j;
+        { s32 push=reach-gap; if(push>U(0.25))push=U(0.25); push*=in;      /* rientro morbido: le spinte di piu' ostacoli non si sommano */
+          if(push>0?push>mv:push<mv)mv=push; } hit=j;
         if(c->dir*in<0) c->dir=0; if(c->psi*in<0) c->psi-=c->psi>>1;
       } }
+    c->d+=mv;
     if(hit>=0){
       if(!r->solidT){ if(c->v>12000) r->ev|=EV_HIT; c->v-=c->v>>2; c->drift=0; }   /* la botta */
       else if(c->v>16000) c->v-=c->v>>6;                                          /* poi si struscia */
@@ -174,7 +176,7 @@ static void contacts(Race*r){
       if(me->dir*sg<0){ if(me->dir*sg<-(20<<16)){ r->ev|=EV_HIT; me->v-=me->v>>4; } me->dir=0; }
       if(me->psi*sg<0) me->psi-=me->psi>>3;
     } else if(gs<0){                                         /* si tampona chi sta davanti */
-      me->s-=CARL_+gs;
+      me->s-=cap(CARL_+gs,U(0.3));                            /* poco per volta: anche se gli si atterra addosso dopo il dosso */
       if(me->v>b->v){ s32 m=me->v-b->v; if(m>2500) r->ev|=EV_HIT; me->v=b->v-(m>>2); b->v+=m>>2; if(me->v<0)me->v=0; }
       if(ad>HITW_/4){ me->kd=sg*U(0.07); b->kd=-sg*U(0.04); }  /* colpo di spigolo: si scivola di fianco */
     } else {                                                 /* chi arriva da dietro rallenta e scarta */

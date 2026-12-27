@@ -1,7 +1,7 @@
 """Circuito Forest: linea di mezzeria ricalcata dalla mappa dell'utente (assets_in/forest_map.jpg)."""
 import math, numpy as np, os, sys
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from stagegen import emit
+from stagegen import emit,fuori
 N=432; SEG=4.0
 # (x, y sulla mappa, zona): 0 partenza, 1 curve veloci nel bosco, 2 villaggio, 3 ponte, 4 fango e tornante, 5 chicane
 P=[(360,590,0),(450,520,0),(540,458,0),(640,436,1),(740,450,1),(830,500,1),(930,545,1),(1040,562,1),(1130,525,1),
@@ -139,8 +139,10 @@ for seg,ic,v in CALLS:                                   # cartelli gialli dopo 
     if ic<4: put(seg+6,'ARROWR' if ic%2 else 'ARROWL',HW+1.6)
 put(br0-9,'CAUTION',HW+1.2); put(br0-6,'CAUTION',-(HW+1.2))
 hp=[c[0] for c in CALLS if c[1]==5][0]; put(hp+3,'HAIR',HW+1.4)
+# recinti: ingombro largo quanto il disegno, spostati in fuori altrettanto (l'urto resta nello stesso punto)
+fuori(OBJ,shift={'RAIL':1.4,'WALL':1.1,'FENCE':1.2})
 RAD={'TYRES':2.4,'STAND':4.0,'FANS':3.6,'TOWER':1.5,'PINE':.7,'PINEM':.6,'OAK':.8,'BIRCH':.5,'TRUNK':1.4,'LOGS':1.6,'PILE':1.6,
  'CHEVL':.9,'CHEVR':.9,'ARROWL':.5,'ARROWR':.5,'CAUTION':.5,'HAIR':.5,'BOARD0':1.4,'BOARD1':1.4,'BOARD2':1.4,'BOARD3':1.4,
- 'CHALET':5,'HOUSE':4.5,'BARN':4.5,'WALL':.9,'RAIL':.6,'FENCE':.8,'TENT':3,'MARSHAL':.6,'PHOTO':.8}
+ 'CHALET':5,'HOUSE':4.5,'BARN':4.5,'WALL':2.0,'RAIL':2.0,'FENCE':2.0,'TENT':3,'MARSHAL':.6,'PHOTO':.8}
 emit('forest','SF_',OBJ,RAD,HW,dict(X=X,Z=Z,Y=Y,H=H,ZONE=ZONE,surf=surf),CALLS,
      dict(post=5.6,jump=JUMP,cp1=cp1,cp2=cp2,tstart=45*60,tcheck=30*30,ease=3200))

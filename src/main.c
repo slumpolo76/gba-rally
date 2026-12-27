@@ -414,6 +414,19 @@ ROM static void footshadow(const u8*ft,int left,int top){
     if(r>=55&&b-a>16) shade_span(top+r,left+a+6,left+b-5);          /* cuore piu' scuro */
   }
 }
+/* lo stesso per gli avversari: la figura e' centrata in (cx,cy) e larga dw punti invece di 128 */
+ROM static void rivshadow(const u8*ft,int cx,int cy,int dw){
+  int x0=0,x1=127; while(x0<127&&!ft[x0])x0++; while(x1>x0&&!ft[x1])x1--;
+  int k=bdiv(128<<8,dw), m=dw>>5, a=x0, b=x1;                       /* righe dell'immagine per riga di schermo, 8.8 */
+  for(int y=cy+((15*dw)>>7);y<=cy+((33*dw)>>7);y++){
+    int r=32+(((y-cy)*k)>>8);
+    while(a<=b&&ft[a]+3<r)a++; while(b>=a&&ft[b]+3<r)b--;
+    if(a>b)break;
+    int t=(r>=64?5:r>=62?2:0)*dw>>7, l=cx+(((a-66)*dw)>>7)+t, q=cx+(((b-61)*dw)>>7)-t;
+    shade_span(y,l,q);
+    if(b-a>16) shade_span(y,l+m,q-m);                              /* cuore piu' scuro */
+  }
+}
 /* ---- acqua: ventagli di spruzzi ai lati, gocce che ricadono ---- */
 #define NDROP 72
 typedef struct { short x,y,vx,vy; u8 life,col; } Drop;
@@ -501,7 +514,7 @@ __attribute__((noinline)) static void rivals_obj(const Race*r,int camyaw){
     if(sx+dw/2<0||sx-dw/2>240||cy-dh/2>160)continue;
     if((dw>70&&big<3)||small<3){
       if(SURF[(c->s>>10)%NSEG]==SF_WATER){ spray(sx-dw/4,sy+2,dw*3/8,(r->t>>2)+i); spray(sx+dw/4,sy+2,dw*3/8,(r->t>>2)+i+2); }
-      int m_=a<0?-a:a; shadow(sx,sy-dw/48,(dw*(m_>100?36:27))/100,dw/20); }
+      if(dw>=24) rivshadow(RIVFOOT+((pal>>3)*9+v)*128,sx,cy,dw>128&&!(dw>70&&big<3)?128:dw); else shadow(sx,sy-dw/48,(dw*(m>100?36:27))/100,dw/20); }
     if(dw>70 && big<3){
       int tile=512+big*128; load(big,CARBIG+((pal>>3)*9+v)*4096,tile,4096); big++;
       int mm=affine(bdiv(128<<8,dw));

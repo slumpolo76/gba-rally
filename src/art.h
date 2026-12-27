@@ -133,6 +133,7 @@ extern const u16 PALETTE_LAKESIDE[];
 #define SL_BUOYS 26
 #define SL_TYRES 27
 extern const u8 CARFOOT[];
+extern const u8 RIVFOOT[];
 extern const u8 CARPL[];
 extern const u8 CARBIG[];
 extern const u8 CARSMALL[];

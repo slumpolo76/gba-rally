@@ -1,7 +1,7 @@
 """Circuito Lakeside: mezzeria ricalcata dalla mappa dell'utente (assets_in/lake_map.jpg)."""
 import math, numpy as np, os, sys
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from stagegen import emit
+from stagegen import emit,fuori
 N=432; SEG=4.0
 # zone: 0 lungolago, 1 curva nord, 2 primo ponte di legno, 3 isolotto sterrato, 4 ponte di legno, 5 ponte di pietra,
 #       6 uscita sterrata, 7 costa est, 8 esse sud, 9 waterfront turn
@@ -93,7 +93,10 @@ for k in (-2,0,2): put(boat+k*4,'BOATHOUSE' if k==0 else 'DOCK',HW+9.5 if k==0 e
 put(first(2)-9,'CAUTION',-(HW+1.3)); put(first(2)-5,'D100',-(HW+1.4)); put(first(2)-2,'D50',-(HW+1.4))
 w=[c[0] for c in CALLS if c[2]==29][0]; put(w+3,'D100',-(HW+1.5)); put(w+7,'D50',-(HW+1.5))
 put(seg_of(720,1385),'TOWER',-(HW+6))
-RAD={'TYRES':2.2,'STAND':4.2,'FANS':3.0,'TOWER':2.0,'PINE':1.4,'BIRCH':1.2,'WILLOW':1.6,'SHRUB':1.8,'LOG':2.0,'FENCE':.8,
+# recinti larghi quanto il disegno; alberi fuori portata, tranne sull'isolotto (li' sono solidi: piu' in fuori c'e' l'acqua)
+isola=[o for o in OBJ if ZONE[o[0]]==3]; OBJ=[o for o in OBJ if ZONE[o[0]]!=3]
+fuori(OBJ,shift={'FENCE':1.2},least={'PINE':HW+6.7,'BIRCH':HW+6.2}); OBJ+=isola
+RAD={'TYRES':2.2,'STAND':4.2,'FANS':3.0,'TOWER':2.0,'PINE':3.3,'BIRCH':2.8,'WILLOW':1.6,'SHRUB':1.8,'LOG':2.0,'FENCE':2.0,
  'CHEVL':.9,'CHEVR':.9,'D100':.4,'D50':.4,'CAUTION':.5,'BILL':1.6,'BARRIER':1.6,'PAVILION':3,'GAZEBO':3,'CHALET':5,
  'MARSHAL':.6,'CAMERA':1.4,'REEDS':1.2,'BOATHOUSE':5,'DOCK':3}
 emit('lakeside','SL_',OBJ,RAD,HW,dict(X=X,Z=Z,Y=Y,H=H,ZONE=ZONE,surf=surf),CALLS,

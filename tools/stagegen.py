@@ -25,6 +25,13 @@ def walls(tag,tr,HW):
     # imbuto: ci si avvicina al parapetto poco per volta, senza scatti
     f=lambda W:[min(W[(i+k)%N]+0.55*k for k in range(6)) for i in range(N)]
     return f(L),f(R)
+def fuori(OBJ,shift={},least={}):
+    """sposta oggetti verso l'esterno: shift = di quanto, least = distanza minima dal centro strada"""
+    for j,o in enumerate(OBJ):
+        a=abs(o[2])
+        if o[1] in shift: a+=shift[o[1]]
+        if o[1] in least: a=max(a,least[o[1]])
+        if a!=abs(o[2]): OBJ[j]=(o[0],o[1],a if o[2]>0 else -a)+tuple(o[3:])
 def emit(tag,pref,OBJ,RAD,HW,tr,calls,k):
     OBJ.sort(key=lambda o:(o[0],-abs(o[2])))
     start=[0]*(N+1)

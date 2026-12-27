@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/logo.png" alt="GBA Rally" width="420"></p>
 
 <p align="center"><b>A 3D arcade rally game for Game Boy Advance</b><br>
-Version 0.6 · a homebrew by GBA Revive Project</p>
+Version 0.7 · a homebrew by GBA Revive Project</p>
 
 > **Unofficial fan game, free and not for sale.** Inspired by Sega Rally. Not affiliated with or endorsed by Sega, Nintendo, any car maker or sponsor. All trademarks belong to their respective owners.
 
@@ -16,6 +16,7 @@ Version 0.6 · a homebrew by GBA Revive Project</p>
 - 4 stages, one of them a bonus stage
 - 3 cars, one of them secret, in 6 colours
 - Gradual steering animation, with intermediate poses going into and out of corners
+- Contact shadows that follow the wheels, for your car and the opponents
 - **Arcade** and **Free Race** modes
 - 3 difficulty levels
 - Automatic or manual gearbox
@@ -23,6 +24,14 @@ Version 0.6 · a homebrew by GBA Revive Project</p>
 - Co-driver with voice calls and on-screen arrows
 - Music, engine sound and effects
 - HOW TO PLAY and INFO screens
+
+## What's new in 0.7
+
+- Opponent cars now sit on the ground: their shadow reaches the front wheels.
+- Landing on another car after a jump no longer throws you backwards.
+- Softer bounce off roadside obstacles, with no more sideways snapping.
+- Fences, wooden rails and walls in Forest and Lakeside are now as solid as they look.
+- Low-branched trees in Mountain and Lakeside no longer overlap your car.
 
 ## Cars
 

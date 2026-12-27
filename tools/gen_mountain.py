@@ -1,7 +1,7 @@
 """Circuito Mountain: mezzeria ricalcata dalla mappa dell'utente (assets_in/mount_map.jpg)."""
 import math, numpy as np, os, sys
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
-from stagegen import emit
+from stagegen import emit,fuori
 N=432; SEG=4.0
 # zone: 0 partenza, 1 costone, 2 primo tunnel, 3 curve alte, 4 viadotto, 5 tornanti, 6 discesa, 7 galleria paravalanghe
 P=[(315,1040,0),(315,950,0),(318,870,0),(335,810,1),(360,750,1),(365,700,1),(340,650,1),(300,595,1),(285,545,1),
@@ -103,7 +103,9 @@ for seg,ic,v in CALLS:
     if ic in (1,3): put(seg+5,'ARROWR',HW+1.6)
     if ic in (4,5): put(seg+2,'D100',HW+1.5); put(seg+6,'D50',HW+1.5)
 put(t0-12,'NARROW',HW+1.4); put(t0-12,'NARROW',-(HW+1.4))
-RAD={'TYRES':2.1,'STAND':4.0,'FANS':3.2,'TOWER':1.5,'PINE':.7,'SPINE':.6,'PINES':2.0,'DEAD':.5,'BOULDER':2.4,'CRAG':3.0,
+# abeti con i rami fino a terra: fuori dalla portata dell'auto
+fuori(OBJ,least={'PINES':HW+7.5,'PINE':HW+5.7})
+RAD={'TYRES':2.1,'STAND':4.0,'FANS':3.2,'TOWER':1.5,'PINE':.7,'SPINE':1.6,'PINES':2.0,'DEAD':.5,'BOULDER':2.4,'CRAG':3.0,
  'CHEVL':.9,'CHEVR':.9,'ARROWL':.5,'ARROWR':.5,'D100':.4,'D50':.4,'FALLS':.5,'NARROW':.5,'BILLA':1.4,'BILLB':1.4,
  'MEDIC':2.6,'MARSHAL':.6,'PHOTO':1.4}
 emit('mountain','SM_',OBJ,RAD,HW,dict(X=X,Z=Z,Y=Y,H=H,ZONE=ZONE,surf=surf),CALLS,

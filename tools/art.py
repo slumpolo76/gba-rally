@@ -638,6 +638,7 @@ def main():
         b=c[0]
         plf+=[(f,a,c[3]) for f,a in (warp(b[1],xr,1,.5),warp(b[1],xr,1,1.4),warp(b[4],xl,-1,.5),warp(b[4],xl,-1,1.4))]
     arr('u8','CARFOOT',np.stack([footprint(a) for f,a,p in plf]))
+    arr('u8','RIVFOOT',np.stack([footprint(a) for c in cars[:2] for f,a in c[1]]))      # lo stesso per gli avversari
     arr('u8','CARPL',np.stack([to4(f,a,p,2,64,64) for f,a,p in plf]))
     arr('u8','CARBIG',np.stack([to4(f,a,c[3],2,64,64) for c in cars for f,a in c[1]]))
     arr('u8','CARSMALL',np.stack([to4(f,a,c[3],1,64,32) for c in cars for f,a in c[2]]))
