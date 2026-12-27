@@ -25,14 +25,6 @@ Version 0.7 · a homebrew by GBA Revive Project</p>
 - Music, engine sound and effects
 - HOW TO PLAY and INFO screens
 
-## What's new in 0.7
-
-- Opponent cars now sit on the ground: their shadow reaches the front wheels.
-- Landing on another car after a jump no longer throws you backwards.
-- Softer bounce off roadside obstacles, with no more sideways snapping.
-- Fences, wooden rails and walls in Forest and Lakeside are now as solid as they look.
-- Low-branched trees in Mountain and Lakeside no longer overlap your car.
-
 ## Cars
 
 | HF-4 | GT-ST | HF-S (secret) |
