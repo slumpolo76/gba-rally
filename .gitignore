@@ -1,0 +1,5 @@
+build/
+assets_in/
+src/stage_*.c
+__pycache__/
+*.gba
