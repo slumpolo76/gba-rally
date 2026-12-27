@@ -74,6 +74,18 @@ def lbackdrop(hz=86):
             else: c=lgrass[ty,int(u*30)&63]
             out[y,x]=np.clip(c,0,255)
     return out
+def pass_screen():
+    """schermata della password WR-C: la scena dell'immagine 4:3 ritagliata a 3:2, col riquadro svuotato
+    (le cifre, il cursore e i comandi li disegna il gioco, coi suoi caratteri)"""
+    im=Image.open('assets_in/password.png').convert('RGB'); d=ImageDraw.Draw(im)
+    bg=im.getpixel((200,480))
+    d.rectangle((192,400,958,578),fill=bg)
+    im=im.crop((0,24,1152,792)).resize((240,160),Image.LANCZOS); d=ImageDraw.Draw(im)
+    for i in range(10):
+        x=47+i*13+(8 if i>=3 else 0)+(8 if i>=6 else 0)
+        d.rectangle((x,81,x+11,97),fill=(20,44,70),outline=(92,132,164))
+    for x in (87,134): d.rectangle((x,88,x+3,89),fill=(232,236,240))
+    return np.array(im).astype(float)
 def unlock_screen():
     """Schermata del Konami Code: l'immagine e' 4:3, il GBA 3:2. Il riquadro si allarga
     ripetendo una colonna di sfondo per lato, senza deformare scritte e auto."""

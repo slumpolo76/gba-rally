@@ -478,12 +478,16 @@ static void obj_flush(void){
   for(int i=0;i<njob;i++) dma32(job[i].src,job[i].dst,job[i].bytes);
   dma32(oam,(void*)OAM,1024);
 }
-/* le 16 tavolozze sprite sono tutte occupate: la HF-S prende in prestito la 0 */
-static inline int objbank(int pal){ return pal>=16?0:pal; }
+/* le 16 tavolozze sprite sono tutte occupate. La 8 e' della WR-C (un colore solo); la 0 fa da HF-4 bianca e la
+   prende in prestito il giocatore quando guida la HF-S o la GT-ST bianca. color = colore + 8*modello */
+#define WRC_BANK 8
+static inline int objbank(int color){
+  if(color>=24)return WRC_BANK;
+  return color>=16||color==8?0:color; }
 ROM static void car3pal(int model,int car){
-  static int cur=-1; int want=model==2?car:-1;
+  static int cur=-1; int want= model==2?car : model==1&&car==0?6 : -1;
   if(want==cur)return; cur=want;
-  const u16*p= want<0?OBJPAL:CAR3PAL+want*16;
+  const u16*p= want<0?OBJPAL : want==6?OBJPAL+8*16 : CAR3PAL+want*16;
   for(int i=0;i<16;i++)((volatile u16*)0x05000200)[i]=p[i];
 }
 static void player_obj(int ix,int pal,int sx,int sy){
@@ -519,12 +523,12 @@ __attribute__((noinline)) static void rivals_obj(const Race*r,int camyaw){
       int tile=512+big*128; load(big,CARBIG+((pal>>3)*9+v)*4096,tile,4096); big++;
       int mm=affine(bdiv(128<<8,dw));
       for(int h=0;h<2;h++){ int cx=sx+(h?dw/4:-dw/4);
-        obj_add(((cy-64)&255)|0x300, ((cx-64)&511)|(mm<<9)|(3<<14), (tile+h*64)|(pal<<12)); }
+        obj_add(((cy-64)&255)|0x300, ((cx-64)&511)|(mm<<9)|(3<<14), (tile+h*64)|(objbank(pal)<<12)); }
     } else if(small<3){
       if(dw>128)dw=128;
       int tile=896+small*32; load(3+small,CARSMALL+((pal>>3)*9+v)*1024,tile,1024); small++;
       int mm=affine(bdiv(64<<8,dw));
-      obj_add(((cy-32)&255)|0x300|(1<<14), ((sx-64)&511)|(mm<<9)|(3<<14), tile|(pal<<12));
+      obj_add(((cy-32)&255)|0x300|(1<<14), ((sx-64)&511)|(mm<<9)|(3<<14), tile|(objbank(pal)<<12));
     }
   }
 }
@@ -589,7 +593,30 @@ static void vsync(void){
   while(REG(0x04000006)>=160){}
   while(REG(0x04000006)<160){}
 }
-enum { S_TITLE, S_MENU, S_HELP, S_RACE, S_PAUSE, S_INTRO, S_INFO, S_MODE, S_UNLOCK };
+enum { S_TITLE, S_MENU, S_HELP, S_RACE, S_PAUSE, S_INTRO, S_INFO, S_MODE, S_UNLOCK, S_PASS };
+/* ---- WR-C: SELECT tre volte di fila apre la schermata della password ---- */
+ROM static int select3(int b){
+  static int n;
+  if(!b)return 0;
+  if(b!=K_SEL){ n=0; return 0; }
+  if(++n<3)return 0;
+  n=0; return 1;
+}
+static const u8 PASSWORD[10]={0,0,7,3,7,3,5,9,6,3};
+ROM static int pass_ok(const u8*d){ for(int i=0;i<10;i++) if(d[i]!=PASSWORD[i])return 0; return 1; }
+/* msg: 0 si sta scrivendo, 1 sbagliata, 2 accettata */
+ROM static void pass_screen(const u8*d,int cur,int msg_,int blink){
+  picture(SCR_PASS);
+  for(int i=0;i<10;i++){
+    int x=47+i*13+(i>=3?8:0)+(i>=6?8:0); char t[2]={'0'+d[i],0};
+    if(i==cur&&msg_!=2){ fill_span(79,x,x+12,ST_GOLD); fill_span(80,x,x+12,ST_GOLD);
+      fill_span(98,x,x+12,ST_GOLD); fill_span(99,x,x+12,ST_GOLD); }
+    text(x+6-width(&F_MENU,t)/2,82,t,&F_MENU,i==cur&&msg_!=2?ST_GOLD:ST_WHITE,1); }
+  if(msg_==2) center(105,"WR-C UNLOCKED!",&F_MENU,ST_GOLD,1);
+  else if(msg_==1) center(105,"WRONG CODE",&F_MENU,ST_PINK,1);
+  else center(107,"ARROWS  A OK  B BACK",&F_SMALL,ST_CYAN,1);
+  if(msg_==2&&(blink&32)) center(146,"PRESS A",&F_MENU,ST_GOLD,1);
+}
 /* ---- intro: l'auto arriva lungo la strada, prende la curva in primo piano, poi entra il logo ---- */
 #define I_S0 196                 /* tratto da cui guarda la telecamera: la discesa nell'oasi */
 #define I_FLASH 205
@@ -651,9 +678,11 @@ ROM static void intro_logo(int k){            /* il logo piomba al suo posto, co
 static const char*const CNAME[6]={"WHITE","GREEN","GOLD","PURPLE","ORANGE","BLACK"};
 /* colore + 8*modello; gli avversari sono meta' HF-4 e meta' GT-ST. La HF-S e' solo del giocatore */
 static void paint(Race*g,int model,int car){
-  g->c[0].color=model*8+car;
-  int skip=model==2?0:car;                   /* la HF-S usa la tavolozza 0: gli avversari non la toccano */
-  for(int i=1,k=0;i<NCAR;i++,k++){ if(k%6==skip)k++; g->c[i].color=((i^model)&1)*8+k%6; }
+  g->c[0].color=model*8+(model==3?0:car);
+  int skip=model==2?0:model==3?-1:car;       /* la HF-S usa la tavolozza 0: gli avversari non la toccano */
+  g->c[1].color=24;                          /* il primo avversario e' sempre la WR-C */
+  for(int i=2,k=0;i<NCAR;i++,k++){ if(k%6==skip)k++; int m=(i^model)&1; if(k%6==0)m=0;   /* bianca: solo HF-4 */
+    g->c[i].color=m*8+k%6; }
 }
 ROM static void info_screen(void){
   static const struct { short y; const char*s; const u8 st; } L[9]={
@@ -745,12 +774,14 @@ ROM int main(void){
   for(u32 i=0;i<16;i++)PAL[240+i]=UIPAL[i];
   palette(PAL_TITLE);
   for(u32 i=0;i<16*16;i++)((volatile u16*)0x05000200)[i]=OBJPAL[i];
+  for(u32 i=0;i<16;i++)((volatile u16*)0x05000200)[WRC_BANK*16+i]=CAR4PAL[i];
   load_stage(0);
   snd_init();
   REG(0x04000108)=0; REG(0x0400010A)=0x83;
   static Race g; race_reset(&g,0); g.count=0;
   int itime=0, ready=0, lastcount=0, entered=0;
-  int page=0, state=S_INTRO, prev=0, sel=0, psel=0, car=0, model=0, manual=0, turn=0, stage=0, arcade=0, msel=0, unlocked=0, utime=0, cheat=0;
+  int page=0, state=S_INTRO, prev=0, sel=0, psel=0, car=0, model=0, manual=0, turn=0, stage=0, arcade=0, msel=0, unlocked=0, utime=0, cheat=0, wrc=0, pcur=0, pmsg=0, ptime=0;
+  static u8 code[10];
   static int best[NSTAGE];
   int msg=-1, msgT=0, hitwait=0, endT=0, steerT=0, shiftT=0, lastgear=0, lean=0;
   u16 last=0; u32 acc=0, frame=0;
@@ -766,7 +797,21 @@ ROM int main(void){
     if(state==S_TITLE||state==S_MODE){ int kk=konami(pressed);
       if(kk==2){ unlocked=1; cheat=1; state=S_UNLOCK; utime=0; snd_sfx(SFX_FINISH); }
       if(kk) pressed=0; }
-    if(state==S_UNLOCK){                              /* codice accettato: pista e auto bonus; si chiude con un tasto */
+    if((state==S_TITLE||state==S_MODE||state==S_MENU) && select3(pressed)){
+      state=S_PASS; for(int i=0;i<10;i++)code[i]=0; pcur=0; pmsg=0; snd_sfx(SFX_SELECT); pressed=0; }
+    if(state==S_PASS){
+      if(pmsg==2){ ptime+=steps; if(ptime>30&&(pressed&(K_A|K_B|K_START))){ state=S_MODE; msel=1; snd_sfx(SFX_SELECT); pressed=0; } }
+      else {
+        if(pressed&K_LEFT){ pcur=pcur?pcur-1:9; pmsg=0; snd_sfx(SFX_MOVE); }
+        if(pressed&K_RIGHT){ pcur=pcur<9?pcur+1:0; pmsg=0; snd_sfx(SFX_MOVE); }
+        if(pressed&K_UP){ code[pcur]=code[pcur]<9?code[pcur]+1:0; pmsg=0; snd_sfx(SFX_MOVE); }
+        if(pressed&K_DOWN){ code[pcur]=code[pcur]?code[pcur]-1:9; pmsg=0; snd_sfx(SFX_MOVE); }
+        if(pressed&(K_A|K_START)){
+          if(pass_ok(code)){ pmsg=2; wrc=1; ptime=0; snd_sfx(SFX_FINISH); } else { pmsg=1; snd_sfx(SFX_BACK); } }
+        else if(pressed&K_B){ state=S_MODE; snd_sfx(SFX_BACK); }
+      }
+      pressed=0;
+    } else if(state==S_UNLOCK){                              /* codice accettato: pista e auto bonus; si chiude con un tasto */
       utime+=steps;
       if(utime>45&&(pressed&(K_A|K_B|K_START))){ state=S_MODE; msel=1; snd_sfx(SFX_SELECT); pressed=0; }
     } else if(state==S_INTRO){
@@ -779,7 +824,7 @@ ROM int main(void){
       if(pressed&K_UP){ msel=(msel+3)&3; snd_sfx(SFX_MOVE); }
       if(pressed&(K_A|K_START)){
         snd_sfx(SFX_SELECT);
-        if(msel<2){ arcade=msel==0; if(arcade)stage=0; sel=0; state=S_MENU; }
+        if(msel<2){ arcade=msel==0; if(arcade){ stage=0; if(model==3)model=0; } sel=0; state=S_MENU; }
         else state=msel==2?S_HELP:S_INFO;
       } else if(pressed&K_B){ state=S_TITLE; snd_sfx(SFX_BACK); }
     } else if(state==S_MENU){
@@ -791,8 +836,10 @@ ROM int main(void){
         snd_sfx(SFX_MOVE); }
       if(sel==2&&dir){ LEVEL+=dir; if(LEVEL<0)LEVEL=2; if(LEVEL>2)LEVEL=0; snd_sfx(SFX_MOVE); }
       if(sel==3&&dir){ manual^=1; snd_sfx(SFX_MOVE); }
-      if(sel==4&&(dir||(pressed&K_A))){ int top=cheat?2:1; model+=dir<0?-1:1; if(model>top)model=0; if(model<0)model=top; snd_sfx(SFX_MOVE); }  /* la HF-S solo col codice */
-      if(sel==5&&dir){ car+=dir; if(car<0)car=5; if(car>5)car=0; snd_sfx(SFX_MOVE); }
+      if(sel==4&&(dir||(pressed&K_A))){                  /* HF-S solo col Konami Code; WR-C solo con la password e in Free Race */
+        do{ model+=dir<0?-1:1; if(model>3)model=0; if(model<0)model=3; }while((model==2&&!cheat)||(model==3&&(!wrc||arcade)));
+        snd_sfx(SFX_MOVE); }
+      if(sel==5&&dir&&model!=3){ car+=dir; if(car<0)car=5; if(car>5)car=0; snd_sfx(SFX_MOVE); }
       if(sel==0&&(pressed&(K_A|K_START))){ start=1; snd_sfx(SFX_SELECT); }
       else if(pressed&K_B){ state=S_MODE; snd_sfx(SFX_BACK); }
     } else if(state==S_HELP||state==S_INFO){
@@ -810,7 +857,7 @@ ROM int main(void){
       else { state=S_PAUSE; psel=0; snd_hush(); snd_sfx(SFX_BACK); }
       pressed=0;
     }
-    if(start){ for(int i=0;i<NDROP;i++)drop[i].life=0; entered=0; load_stage(stage); race_reset(&g,manual); g.best=best[stage]; snd_music(1); lastcount=0; paint(&g,model,car); state=S_RACE; msg=-1; msgT=0; endT=0; pressed=0; steps=0; }
+    if(start){ for(int i=0;i<NDROP;i++)drop[i].life=0; entered=0; load_stage(stage); race_reset(&g,manual); g.turbo=model==3; g.best=best[stage]; snd_music(1); lastcount=0; paint(&g,model,car); state=S_RACE; msg=-1; msgT=0; endT=0; pressed=0; steps=0; }
     /* ---- simulazione ---- */
     for(int i=0;i<steps&&state==S_RACE;i++){
 #ifdef BOT
@@ -858,6 +905,8 @@ ROM int main(void){
         REG32(0x040000D4)=(u32)INTROBG; REG32(0x040000D8)=(u32)fb; REG32(0x040000DC)=0x84000000u|9600;
         if(itime<I_FLASH) intro_car(itime,frame); else flash=1;
       } else { picture(SCR_BG); intro_logo(itime-I_LOGO); }
+    } else if(state==S_PASS){
+      pass_screen(code,pcur,pmsg,frame);
     } else if(state==S_UNLOCK){
       picture(SCR_UNLOCK);
     } else if(state==S_TITLE){
@@ -881,14 +930,14 @@ ROM int main(void){
         right(116,72,STAGES[stage].name,&F_SMALL,arcade?ST_PINK:ST_CYAN);
         right(116,86,lname[LEVEL],&F_SMALL,ST_CYAN);
         right(116,100,manual?"MT":"AT",&F_SMALL,ST_CYAN);
-        right(116,114,model==2?"HF-S":model?"GT-ST":"HF-4",&F_SMALL,ST_CYAN);
-        right(116,128,CNAME[car],&F_SMALL,ST_CYAN);
+        right(116,114,model==3?"WR-C":model==2?"HF-S":model?"GT-ST":"HF-4",&F_SMALL,ST_CYAN);
+        right(116,128,model==3?"BLUE":CNAME[car],&F_SMALL,ST_CYAN);
       }
       center(150,"A SELECT  B BACK",&F_SMALL,ST_WHITE,1);
       /* l'auto gira sulla pedana: un giro intero in 96 fotogrammi, uno ogni 3 quadri video */
       turn+=steps; while(turn>=288)turn-=288; int v=bdiv(turn,3);
       load(0,CARTURN+(model*96+v)*4096,512,4096);
-      obj_add(76,(114&511)|(3<<14),512|(objbank(model*8+car)<<12)); obj_add(76,178|(3<<14),576|(objbank(model*8+car)<<12));
+      obj_add(76,(114&511)|(3<<14),512|(objbank(model==3?24:model*8+car)<<12)); obj_add(76,178|(3<<14),576|(objbank(model==3?24:model*8+car)<<12));
     } else if(state==S_INFO){
       info_screen();
     } else if(state==S_HELP){
@@ -958,7 +1007,7 @@ ROM int main(void){
         else if(c->braking && !c->drift) f=l>0?8:l<0?9:7;
         else if(l) f=P4[l+4];
         else if(shiftT) f=11;
-        ix=f<12?model*12+f:36+model*4+f-12;                 /* 12..15: pose intermedie */
+        ix=f<12?model*12+f:48+model*4+f-12;                 /* 12..15: pose intermedie */
       }
       if(!cover && !c->h)                                       /* ombra */
         footshadow(CARFOOT+ix*128,mx-64,ground-62);
@@ -1032,7 +1081,7 @@ ROM int main(void){
     vsync();
     REG(0x04000000)=4|0x40|0x400|0x1000|(page?0x10:0);
     if(flash){ for(int i=0;i<240;i++)PAL[i]=0x7fff; curpal=0; }
-    else palette(state==S_UNLOCK?PAL_UNLOCK:state==S_INTRO?(itime<I_LOGO?PALETTE:PAL_TITLE):state==S_TITLE?PAL_TITLE:state==S_MENU?STAGES[stage].menupal:state==S_MODE?STAGES[0].menupal:state==S_HELP||state==S_INFO?PAL_HELP:PALETTE);
+    else palette(state==S_PASS?PAL_PASS:state==S_UNLOCK?PAL_UNLOCK:state==S_INTRO?(itime<I_LOGO?PALETTE:PAL_TITLE):state==S_TITLE?PAL_TITLE:state==S_MENU?STAGES[stage].menupal:state==S_MODE?STAGES[0].menupal:state==S_HELP||state==S_INFO?PAL_HELP:PALETTE);
     car3pal(model,car);
     obj_flush();
     page^=1;

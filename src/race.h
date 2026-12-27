@@ -37,6 +37,7 @@ enum { SF_DIRT, SF_WATER, SF_ASPHALT, SF_MUD, SF_WOOD };
 #define CARW_ U(2.7)
 #define HITW_ U(2.38)              /* larghezza per gli urti: quella dell'auto disegnata */
 #define NCAR 15
+#define WRC_SKILL 49900            /* la WR-C avversaria (c[1]): parte in testa ed e' la piu' veloce */
 #define LAPS 3
 #define T_START (TRK->tstart)      /* tempo alla partenza, in passi da 1/60 */
 #define T_CHECK (TRK->tcheck)      /* aggiunto a ogni checkpoint */
@@ -49,7 +50,7 @@ typedef struct {
 } Car;
 typedef struct {
   Car c[NCAR];        /* c[0] = giocatore */
-  int t,count,ev,left,over,lap,cp,manual,lapstart,best,note,noteT,wet,solidT;              /* solidT: l'urto e' appena avvenuto, non si ripaga */
+  int t,count,ev,left,over,lap,cp,manual,lapstart,best,note,noteT,wet,solidT,turbo;              /* solidT: l'urto e' appena avvenuto, non si ripaga */
 } Race;
 enum { K_A=1,K_B=2,K_SEL=4,K_START=8,K_RIGHT=16,K_LEFT=32,K_UP=64,K_DOWN=128,K_R=256,K_L=512 };
 enum { EV_BEEP=1, EV_GO=2, EV_HIT=4, EV_CHECK=8, EV_FINALLAP=16, EV_END=32, EV_OVER=64, EV_NOTE=128, EV_WATER=256, EV_LAND=512 };

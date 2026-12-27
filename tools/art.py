@@ -177,6 +177,7 @@ CAR2=load('car2.png'); BC2=sprites2('assets_in/car2.png')
 def cel(n): 
     x0,y0,x1,y1=BC2[n]; return np.pad(CAR2[y0:y1,x0:x1],((4,4),(4,4),(0,0)),constant_values=255)
 def car_frame(n,m=0):
+    if m==3: return cel4(n)
     if m==2: return cel3(n)
     if not m:
         rgb,a=cut(inner(CAR,BCAR[n],5).copy(),228,25); return rgb,no_shadow(rgb,a)
@@ -197,6 +198,43 @@ def cel3(n):
     lab,k=ndimage.label(a)
     if k>1: sz=ndimage.sum(a,lab,range(1,k+1)); a=np.isin(lab,[i+1 for i,v in enumerate(sz) if v>60])
     return rgb,a
+# il quarto modello (WR-C, segreta): tavola a riquadri di otto celle, piu' la fila delle viste dall'alto
+CAR4=load('car4.jpg')
+def cel4(n,strip=True):
+    r,c=(n-1)//8,(n-1)%8; y=(484,863,1242,1618,1993)[r]; X=(27,236,445,654,864,1073,1282,1491,1700)
+    if n==33: x0,x1=X[0],X[1]
+    else: x0,x1=X[c],X[c+1]
+    if n==33: im=CAR4[y+4:y+207,x0+55:x1-20].copy()              # vista dall'alto: piu' alta, col numero a sinistra
+    else: im=CAR4[y+56:y+207,x0+5:x1-4].copy()
+    rgb,a=cut(im,228,25)
+    ys=np.nonzero(a)[0]; chroma=rgb.max(2)-rgb.min(2); lum=rgb.mean(2)
+    yy=np.mgrid[0:a.shape[0],0:a.shape[1]][0]
+    if strip and n<33:                                           # ombra piatta grigia: si scava dal fondo verso l'auto
+        cand=a&(yy>ys.max()-(ys.max()-ys.min())*.42)&(chroma<50)&(lum>66)
+        lab,k=ndimage.label(cand)
+        edge=set(np.unique(lab[ndimage.binary_dilation(~a,iterations=2)&cand]))-{0}
+        sh=np.isin(lab,[i for i in edge if (lab==i).sum()>30])
+        if n==15: sh&=~ndimage.binary_dilation((rgb[...,0]>170)&(rgb[...,0]-rgb[...,2]>50)&(rgb[...,1]<170),iterations=9)     # la fiammata resta intera
+        a&=~sh
+        a&=~((yy>ys.max()-(ys.max()-ys.min())*.12)&(chroma<60)&(lum>66))
+    for _ in range(2):                                           # alone chiaro del fondo lungo il bordo
+        a&=~(ndimage.binary_dilation(~a)&(lum>165)&(chroma<60))
+    lab,k=ndimage.label(a)
+    if k>1:
+        sz=ndimage.sum(a,lab,range(1,k+1))
+        a=lab==1+int(np.argmax(sz)) if n==8 else np.isin(lab,[i+1 for i,v in enumerate(sz) if v>60])
+    return rgb,a
+# nella tavola tutte le viste mostrano il fianco sinistro: per curvare a destra si specchiano
+PLAYER4=[(1,0),(2,1),(3,1),(5,1),(2,0),(3,0),(5,0),(9,0),(3,1),(3,0),(8,0),(1,0)]
+VIEWS4=[(1,0),(3,1),(4,1),(22,1),(21,0),(3,0),(4,0),(22,0),(21,1)]
+def fiammata(f,a):
+    """lo scoppio allo scarico della WR-C: la tavola lo disegna solo di tre quarti, qui va sulla vista dritta"""
+    f,a=f.copy(),a.copy(); yy,xx=np.mgrid[0:64,0:128]
+    cols=np.nonzero(a.any(0))[0]; cx=cols.min()+(cols.max()-cols.min())*.30
+    low=np.nonzero(a)[0].max(); cy=low-7
+    for rx,ry,col in ((6,4.5,(200,44,40)),(4.5,3.2,(238,206,70)),(2,1.6,(232,234,236))):
+        m=((xx-cx)/rx)**2+((yy-cy)/ry)**2<=1; f[m]=col; a|=m
+    return f,a
 PLAYER3=[(1,0),(6,0),(7,0),(12,1),(2,0),(3,0),(12,0),(9,0),(10,1),(10,0),(8,0),(15,0)]
 SCALE=.52
 def canvas(n,w,h,sc,flip=False,m=0):
@@ -278,6 +316,7 @@ def variants(pal):
 # ---- giostra del menu: 96 viste di ogni auto ricostruita in 3D ----
 import turn
 def turn_tex(n,m,strip=True):
+    if m==3: return turn.clean(*trim(*cel4(n,strip and n!=33)))
     if m==2: return turn.clean(*trim(*cel3(n)))
     if m:
         rgb,a=cut(cel(n),228,25); a=no_shadow(rgb,a,True) if strip else a
@@ -285,7 +324,7 @@ def turn_tex(n,m,strip=True):
         rgb,a=cut(inner(CAR,BCAR[n],5).copy(),228,25); a=no_shadow(rgb,a) if strip else a
     return turn.clean(rgb,a)
 TURN=[turn.frames({'left':turn_tex(20,m),'right':turn_tex(24,m),'front':turn_tex(25,m),'rear':turn_tex(1,m),
-                   'top':turn_tex(33,m,False)},spec) for m,spec in enumerate((turn.HF4,turn.GTST,turn.HFS))]
+                   'top':turn_tex(33,m,False)},spec) for m,spec in enumerate((turn.HF4,turn.GTST,turn.HFS,turn.WRC))]
 def model_palette(frames,keep):
     """una tavolozza per modello, valida per gara, avversari e giostra: i colori piccoli ma importanti sono riservati"""
     px=np.concatenate([f[a] for f,a in frames]).astype(np.uint8); n=len(px)//256*256
@@ -625,20 +664,23 @@ def main():
     stage(out,hdr,'LAKESIDE','SL_',lfl,LTEX,LPANO,LSPR,lminimap(),3)
     # auto
     cars=[]
-    for m,(pl,sc) in enumerate(((PLAYER,SCALE),(PLAYER2,.465),(PLAYER3,.47))):
+    for m,(pl,sc) in enumerate(((PLAYER,SCALE),(PLAYER2,.465),(PLAYER3,.47),(PLAYER4,.485))):
         big=[canvas(n,128,64,sc,f,m) for n,f in pl]
-        ob=[canvas(n,128,64,sc,f,m) for n,f in VIEWS]
-        osm=[canvas(n,64,32,sc/2,f,m) for n,f in VIEWS]
-        keep=([(250,208,70),(214,135,40)],[(208,45,42),(34,122,72),(225,150,45)],[(36,140,84),(22,90,62),(214,48,42),(156,34,38),(226,186,72),(160,124,48)])[m]
+        if m==3: big[11]=fiammata(*big[11])
+        vw=VIEWS4 if m==3 else VIEWS
+        ob=[canvas(n,128,64,sc,f,m) for n,f in vw]
+        osm=[canvas(n,64,32,sc/2,f,m) for n,f in vw]
+        keep=([(250,208,70),(214,135,40)],[(208,45,42),(34,122,72),(225,150,45)],[(36,140,84),(22,90,62),(214,48,42),(156,34,38),(226,186,72),(160,124,48)],
+              [(238,206,70),(176,136,48),(200,44,40),(232,234,236),(24,40,92),(40,84,166)])[m]
         cars.append((big,ob,osm,model_palette(big+ob+TURN[m][::4],keep)))
     # pose intermedie dagli sprite di sterzo: per ogni auto mezza e larga a destra, poi a sinistra
-    # (36+4*modello). I due numeri sono la colonna dove la coda lascia il posto alla fiancata, a destra e a sinistra.
+    # (48+4*modello). I due numeri sono la colonna dove la coda lascia il posto alla fiancata, a destra e a sinistra.
     plf=[(f,a,c[3]) for c in cars for f,a in c[0]]
-    for c,(xr,xl) in zip(cars,((71,50),(75,53),(71,56))):
+    for c,(xr,xl) in zip(cars,((71,50),(75,53),(71,56),(88,40))):
         b=c[0]
         plf+=[(f,a,c[3]) for f,a in (warp(b[1],xr,1,.5),warp(b[1],xr,1,1.4),warp(b[4],xl,-1,.5),warp(b[4],xl,-1,1.4))]
     arr('u8','CARFOOT',np.stack([footprint(a) for f,a,p in plf]))
-    arr('u8','RIVFOOT',np.stack([footprint(a) for c in cars[:2] for f,a in c[1]]))      # lo stesso per gli avversari
+    arr('u8','RIVFOOT',np.stack([footprint(a) for c in cars for f,a in c[1]]))      # lo stesso per gli avversari
     arr('u8','CARPL',np.stack([to4(f,a,p,2,64,64) for f,a,p in plf]))
     arr('u8','CARBIG',np.stack([to4(f,a,c[3],2,64,64) for c in cars for f,a in c[1]]))
     arr('u8','CARSMALL',np.stack([to4(f,a,c[3],1,64,32) for c in cars for f,a in c[2]]))
@@ -654,6 +696,7 @@ def main():
     op+=[0]+[c15(np.full(3,min(255,c.mean()*1.15))) for c in car_palette(PART[0:4])]   # 15: fumo sull'asfalto
     arr('u16','OBJPAL',op)
     arr('u16','CAR3PAL',[v for p in variants(cars[2][3]) for v in [0]+[c15(c) for c in p]])   # HF-S: va nella tavolozza 0 quando serve
+    arr('u16','CAR4PAL',[0]+[c15(c) for c in cars[3][3]])                  # WR-C: un colore solo, tavolozza 8
     # schermata d'apertura
     import splash
     sp=splash.make()
@@ -701,7 +744,7 @@ def main():
     lr,la=logo(86); paste(fm,lr,la,178-la.shape[1]//2,1,INK)
     yy,xx=np.mgrid[0:160,0:240]; q=np.hypot((xx-178)/58,(yy-128)/13)
     fm[q<1]=(30,52,66); fm[(q<1)&(q>.86)]=(255,190,40)
-    for nm,im_ in (('MENUL',fm),('UNLOCK',unlock_screen())):
+    for nm,im_ in (('MENUL',fm),('UNLOCK',unlock_screen()),('PASS',pass_screen())):
         p=np.vstack([quant(im_.reshape(-1,3),236),[YELLOW,INK,(255,255,255)]]); ii=index(im_,p)
         arr('u8','SCR_'+nm,ii); arr('u16','PAL_'+nm,[0]+[c15(c) for c in p]); pv.append(np.vstack([[0,0,0],p])[ii])
     arr('u16','UIPAL',[c15(c) for c in UI])

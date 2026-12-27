@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/logo.png" alt="GBA Rally" width="420"></p>
 
 <p align="center"><b>A 3D arcade rally game for Game Boy Advance</b><br>
-Version 0.7 · a homebrew by GBA Revive Project</p>
+Version 0.8 · a homebrew by GBA Revive Project</p>
 
 > **Unofficial fan game, free and not for sale.** Inspired by Sega Rally. Not affiliated with or endorsed by Sega, Nintendo, any car maker or sponsor. All trademarks belong to their respective owners.
 
@@ -14,7 +14,7 @@ Version 0.7 · a homebrew by GBA Revive Project</p>
 
 - Textured polygonal 3D, with sprites for cars and roadside objects
 - 4 stages, one of them a bonus stage
-- 3 cars, one of them secret, in 6 colours
+- 4 cars, two of them secret
 - Gradual steering animation, with intermediate poses going into and out of corners
 - Contact shadows that follow the wheels, for your car and the opponents
 - **Arcade** and **Free Race** modes
@@ -27,14 +27,16 @@ Version 0.7 · a homebrew by GBA Revive Project</p>
 
 ## Cars
 
-| HF-4 | GT-ST | HF-S (secret) |
-|---|---|---|
-| <img src="docs/auto-hf4.png" width="270" alt="HF-4"> | <img src="docs/auto-gtst.png" width="270" alt="GT-ST"> | <img src="docs/auto-hfs.png" width="270" alt="HF-S"> |
-| Available from the start | Available from the start | Konami Code only |
+| HF-4 | GT-ST | HF-S (secret) | WR-C (secret) |
+|---|---|---|---|
+| <img src="docs/auto-hf4.png" width="270" alt="HF-4"> | <img src="docs/auto-gtst.png" width="270" alt="GT-ST"> | <img src="docs/auto-hfs.png" width="270" alt="HF-S"> | <img src="docs/auto-wrc.png" width="270" alt="WR-C"> |
+| Available from the start | Available from the start | Konami Code only | Password only, Free Race only |
 
-- Colours: White, Green, Gold, Purple, Orange, Black.
-- All three cars handle the same way: the choice is cosmetic.
-- Opponents are a mix of HF-4 and GT-ST.
+- HF-4, GT-ST and HF-S come in White, Green, Gold, Purple, Orange and Black, and handle the same way: the choice is cosmetic.
+- WR-C comes in blue only, with slightly more acceleration and top speed.
+- Opponents are a mix of HF-4 and GT-ST, plus one WR-C: it starts at the front of the grid and is the one to beat, in both game modes.
+
+<img src="docs/wrc-race.png" width="400" alt="Driving the WR-C">
 
 ## Stages
 
@@ -77,7 +79,9 @@ A single race on the stage of your choice.
 | Medium | The reference race |
 | Hard | Faster opponents, 0.75 seconds less at each checkpoint |
 
-## Secrets: the Konami Code
+## Secrets
+
+### Konami Code
 
 On the title screen or the main menu, enter:
 
@@ -87,7 +91,21 @@ On the title screen or the main menu, enter:
 
 It immediately unlocks **Lakeside** and the **HF-S** car.
 
-Lakeside can also be unlocked by winning on Mountain in Arcade mode; the HF-S is available only through the code. Unlocks are not saved: they reset when you power off the console (or close the emulator), and so does the lap record.
+Lakeside can also be unlocked by winning on Mountain in Arcade mode; the HF-S is available only through the code.
+
+### WR-C password
+
+On the title screen or in the menus, press **SELECT three times in a row**. On the password screen, choose a digit with ← →, change it with ↑ ↓, confirm with **A** (**B** goes back), and enter:
+
+**007-373-5963**
+
+<img src="docs/password.png" width="400" alt="WR-C unlocked">
+
+The WR-C can then be selected in Free Race. The Konami Code does not unlock it.
+
+### Unlocks are not saved
+
+They reset when you power off the console (or close the emulator), and so does the lap record.
 
 ## Controls
 
@@ -100,6 +118,7 @@ Lakeside can also be unlocked by winning on Mountain in Arcade mode; the HF-S is
 | R | Gear up (manual) / drift (automatic) | S |
 | L | Gear down (manual) | A |
 | START | Pause | Enter |
+| SELECT ×3 (title and menus) | WR-C password screen | Backspace |
 
 ## How to play
 

@@ -34,6 +34,13 @@ HFS=dict(X0=93.5,scale=.56,YB=11,glass=(48,118),
     top  =lambda x,y,z:(37-z*.80,132-(x-2)*.718),
     wheels=(41,149),R=16,zw=(31,45),hub=15)
 
+WRC=dict(X0=93.5,scale=.56,YB=10,glass=(55,134),
+    S=[(2,34,34,33,31),(10,40,40,40,36),(55,48,45,43,37),(88,68,47,43,30),(134,68,47,43,30),(162,52,48,43,35),(185,47,46,40,35)],
+    left =lambda x,y,z:(x,72-y),          right=lambda x,y,z:(187-x,72-y),
+    front=lambda x,y,z:(63+z*1.44,109-y*1.51),       rear=lambda x,y,z:(63-z*1.42,105-y*1.50),
+    top  =lambda x,y,z:(38+z*.74,3+(x-2)*.76),
+    wheels=(40,149),R=15,zw=(31,45),hub=14.5)
+
 def build(tex,m):
     """triangoli: (3 punti, 3 uv, texture, tinta). Assi: x dal muso (-) alla coda (+), y in alto, z di lato"""
     T=[]
@@ -70,13 +77,19 @@ def build(tex,m):
         mx=60; my=49
     elif m is HFS:
         mx=60; my=43
+    elif m is WRC:
+        blue=(36,78,158); dk=(24,44,96)
+        box(170,185,62,66,-38,38,blue,dk)                                    # alettone blu
+        for sg in (1,-1): box(172,183,48,62,sg*31,sg*36,blue,dk)
+        box(96,109,68,72,-8,8,blue,dk)                                       # presa d'aria sul tetto
+        mx=60; my=47
     else:
         box(170,186,61,65,-36,36,white,(150,156,170))                       # ala posteriore
         for sg in (1,-1): box(172,184,47,61,sg*31,sg*36,white,(170,176,188))
         box(96,108,69,73,-8,8,(200,40,40),white)                            # presa d'aria sul tetto
         mx=68; my=47
     for sg in (1,-1):
-        box(mx,mx+5,my,my+7,sg*40,sg*50,white,ink if m is HF4 else (210,214,220) if m is GTST else (50,56,70))
+        box(mx,mx+5,my,my+7,sg*40,sg*50,(36,78,158) if m is WRC else white,ink if m is HF4 else (210,214,220) if m is GTST else (36,78,158) if m is WRC else (50,56,70))
     N=16; R=m['R']; hub=m['hub']
     for cx in m['wheels']:
         for sg,name in ((1,'left'),(-1,'right')):

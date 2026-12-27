@@ -27,7 +27,7 @@ COLD void race_reset(Race*r,int manual){
     /* i primi della griglia sono i piu' veloci */
     c->s=U(20)+(NCAR-1-i)*U(8.5);
     c->d=c->lane=(i&1)?HALFW/2-U(0.2):U(0.2)-HALFW/2;
-    c->skill=48500-(i-1)*700; c->color=1+(i-1)%5;
+    c->skill=i==1?WRC_SKILL:48500-(i-1)*700; c->color=1+(i-1)%5;
   }
   r->c[0].s=U(10); r->c[0].d=0;
   r->count=200; r->left=T_START+LV_START_[LEVEL]; r->manual=manual; r->note=-1; r->cp=TRK->cp1*SEGL;
@@ -71,10 +71,11 @@ static void player(Race*r,int keys,int pressed){
   if(!air && steer && c->v>20000 && ((keys&K_B)||(!r->manual&&(keys&K_R)))) c->drift=steer;
   else if(c->drift && (c->v<14000 || (steer!=c->drift && !((c->psi-c->dir)>(25<<16)||(c->dir-c->psi)>(25<<16))))) c->drift=0;
   if(!air){
-    s32 vm=GVMAX[c->gear];
+    s32 vm=GVMAX[c->gear], acc=GACC[c->gear];
+    if(r->turbo){ vm+=vm>>5; acc+=acc>>4; }                 /* la WR-C: un po' piu' di punta e di spunto */
     if(off){ if(vm>26000)vm=26000; }
     if((keys&K_A)&&!stop){
-      if(c->v<vm){ c->v+=GACC[c->gear]; if(c->gear&&c->v<GVMAX[c->gear-1]-9000) c->v-=GACC[c->gear]>>1; }
+      if(c->v<vm){ c->v+=acc; if(c->gear&&c->v<GVMAX[c->gear-1]-9000) c->v-=GACC[c->gear]>>1; }
       else c->v-=(c->v-vm)>>6;
     } else c->v-=stop?260:80;
     if(off&&c->v>26000) c->v-=380;

@@ -142,6 +142,7 @@ extern const u8 DUST[];
 extern const u8 SPLASH[];
 extern const u16 OBJPAL[];
 extern const u16 CAR3PAL[];
+extern const u16 CAR4PAL[];
 extern const u16 SPL_RPOS[];
 extern const u8 SPL_RCOL[];
 extern const u16 SPL_GPOS[];
@@ -170,6 +171,8 @@ extern const u8 SCR_MENUL[];
 extern const u16 PAL_MENUL[];
 extern const u8 SCR_UNLOCK[];
 extern const u16 PAL_UNLOCK[];
+extern const u8 SCR_PASS[];
+extern const u16 PAL_PASS[];
 extern const u16 UIPAL[];
 #define ST_WHITE 241
 #define ST_GOLD 244
