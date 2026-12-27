@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/logo.png" alt="GBA Rally" width="420"></p>
 
 <p align="center"><b>A 3D arcade rally game for Game Boy Advance</b><br>
-Version 0.5 · a homebrew by GBA Revive Project</p>
+Version 0.6 · a homebrew by GBA Revive Project</p>
 
 > **Unofficial fan game, free and not for sale.** Inspired by Sega Rally. Not affiliated with or endorsed by Sega, Nintendo, any car maker or sponsor. All trademarks belong to their respective owners.
 
@@ -15,6 +15,7 @@ Version 0.5 · a homebrew by GBA Revive Project</p>
 - Textured polygonal 3D, with sprites for cars and roadside objects
 - 4 stages, one of them a bonus stage
 - 3 cars, one of them secret, in 6 colours
+- Gradual steering animation, with intermediate poses going into and out of corners
 - **Arcade** and **Free Race** modes
 - 3 difficulty levels
 - Automatic or manual gearbox

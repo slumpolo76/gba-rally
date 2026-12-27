@@ -25,6 +25,7 @@ static const Stage STAGES[]={
   {"LAKESIDE",&TRK_LAKESIDE,&GFX_LAKESIDE,SCR_MENUL,PAL_MENUL,1},      /* bonus: vincendo Mountain o col Konami Code */
 };
 #define NSTAGE ((int)(sizeof STAGES/sizeof *STAGES))
+#define LEAN_T 5
 #define REG(a) (*(volatile u16*)(a))
 #define REG32(a) (*(volatile u32*)(a))
 #define PAL ((volatile u16*)0x05000000)
@@ -401,6 +402,18 @@ ROM static void shadow(int cx,int cy,int rx,int ry){
     if(k<10){ int c=(w*11)>>4; shade_span(cy+dy,cx-c,cx+c); }          /* cuore piu' scuro */
   }
 }
+/* ombra dell'auto del giocatore: segue la linea d'appoggio del fotogramma, fino alla ruota anteriore.
+   left, top: angolo dello sprite 128x64 sullo schermo. */
+ROM static void footshadow(const u8*ft,int left,int top){
+  int x0=0,x1=127; while(x0<127&&!ft[x0])x0++; while(x1>x0&&!ft[x1])x1--;
+  for(int r=48;r<=65;r++){
+    int a=x0,b=x1; while(a<=b&&ft[a]+3<r)a++; while(b>=a&&ft[b]+3<r)b--;
+    if(a>b)continue;
+    int t=r>=64?5:r>=62?2:r==48?3:0;                                 /* angoli smussati */
+    shade_span(top+r,left+a-2+t,left+b+3-t);
+    if(r>=55&&b-a>16) shade_span(top+r,left+a+6,left+b-5);          /* cuore piu' scuro */
+  }
+}
 /* ---- acqua: ventagli di spruzzi ai lati, gocce che ricadono ---- */
 #define NDROP 72
 typedef struct { short x,y,vx,vy; u8 life,col; } Drop;
@@ -460,8 +473,8 @@ ROM static void car3pal(int model,int car){
   const u16*p= want<0?OBJPAL:CAR3PAL+want*16;
   for(int i=0;i<16;i++)((volatile u16*)0x05000200)[i]=p[i];
 }
-static void player_obj(int frame,int pal,int sx,int sy){
-  load(0,CARPL+((pal>>3)*12+frame)*4096,512,4096);      /* pal: colore + 8*modello */
+static void player_obj(int ix,int pal,int sx,int sy){
+  load(0,CARPL+ix*4096,512,4096);                        /* pal: colore + 8*modello */
   obj_add((sy-62)&255, ((sx-64)&511)|(3<<14), 512|(objbank(pal)<<12));
   obj_add((sy-62)&255, (sx&511)|(3<<14), 576|(objbank(pal)<<12));
 }
@@ -726,7 +739,7 @@ ROM int main(void){
   int itime=0, ready=0, lastcount=0, entered=0;
   int page=0, state=S_INTRO, prev=0, sel=0, psel=0, car=0, model=0, manual=0, turn=0, stage=0, arcade=0, msel=0, unlocked=0, utime=0, cheat=0;
   static int best[NSTAGE];
-  int msg=-1, msgT=0, hitwait=0, endT=0, steerT=0, shiftT=0, lastgear=0;
+  int msg=-1, msgT=0, hitwait=0, endT=0, steerT=0, shiftT=0, lastgear=0, lean=0;
   u16 last=0; u32 acc=0, frame=0;
   splash();
   prev=(~REG(0x04000130))&0x3ff;                    /* un tasto ancora premuto non salta l'intro */
@@ -917,8 +930,25 @@ ROM int main(void){
       int sf_=SURF[(c->s>>10)%NSEG], offr=c->d>HALFW||c->d<-HALFW, mud_=sf_==SF_MUD&&!offr&&!c->h&&c->v>7000;
       int leaf_=GFX->theme==1&&offr&&!c->h&&c->v>9000;
       int hard=(sf_==SF_ASPHALT||sf_==SF_WOOD)&&!offr;            /* sul duro niente polvere, se non in derapata */
-      if(!cover && !c->h){                                      /* ombra */
-        int wide=c->drift||steerT>14; shadow(mx+(c->drift*5),ground-2,wide?46:37,7); }
+      /* posa dell'auto: si passa sempre da quelle intermedie, un gradino ogni LEAN_T tic */
+      int f=0, ix;
+      { int st=((keys&K_RIGHT)?1:0)-((keys&K_LEFT)?1:0); if(done||state!=S_RACE)st=0;
+        int top=4, lv=0;                                    /* mezza, leggera, stretta, derapata */
+        if(c->drift) lv=c->drift>0?top:-top;
+        else if(st) lv=st*(steerT>14?top-1:top-2);
+        int d=steps<LEAN_T?steps:LEAN_T, want=lv*LEAN_T;
+        lean+= want-lean>d?d: want-lean<-d?-d: want-lean;
+        int l=lean>0?(lean+LEAN_T/2)/LEAN_T:-((LEAN_T/2-lean)/LEAN_T);
+        if(l>top)l=top; if(l<-top)l=-top;
+        static const u8 P4[9]={6,15,4,14,0,12,1,13,3};
+        if(c->h) f=10;
+        else if(c->braking && !c->drift) f=l>0?8:l<0?9:7;
+        else if(l) f=P4[l+4];
+        else if(shiftT) f=11;
+        ix=f<12?model*12+f:36+model*4+f-12;                 /* 12..15: pose intermedie */
+      }
+      if(!cover && !c->h)                                       /* ombra */
+        footshadow(CARFOOT+ix*128,mx-64,ground-62);
       else if(!cover) shadow(mx,ground-2,37-(c->h>>7),6-(c->h>>9));
       if(live){                                                 /* gocce: nascono alle ruote e ricadono */
         int pw=24+(c->v>>10);
@@ -947,16 +977,9 @@ ROM int main(void){
           obj_add(((cy-32)&255)|0x300, ((cx-32)&511)|(mm<<9)|(2<<14), 992|(pal<<12));
         }
       }
-      { int st=((keys&K_RIGHT)?1:0)-((keys&K_LEFT)?1:0); if(done||state!=S_RACE)st=0;
-        int f=0;
-        if(c->h) f=10;
-        else if(c->drift) f=c->drift>0?3:6;
-        else if(c->braking) f=st>0?8:st<0?9:7;
-        else if(st>0) f=steerT>14?2:1;
-        else if(st<0) f=steerT>14?5:4;
-        else if(shiftT) f=11;
+      {
         int bump=(c->v>12000&&!c->h&&(frame&2))?1:0;
-        if(!cover) player_obj(f,c->color,mx,my+bump); }
+        if(!cover) player_obj(ix,c->color,mx,my+bump); }
       if(!cover) rivals_obj(&g,camyaw);
       best[stage]=g.best;
       if(state==S_PAUSE){

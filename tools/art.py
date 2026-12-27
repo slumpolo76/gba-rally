@@ -215,6 +215,39 @@ PLAYER=[(1,0),(6,0),(4,0),(12,1),(2,0),(7,0),(12,0),(9,0),(11,1),(11,0),(8,0),(1
 # avversari: angoli 0, +20, +45, +70, +90 (muso a destra), poi -20..-90
 PLAYER2=[(1,0),(6,0),(7,0),(4,0),(3,0),(11,0),(5,0),(9,0),(7,0),(13,0),(8,0),(15,0)]
 VIEWS=[(1,0),(17,1),(18,1),(19,1),(20,1),(17,0),(18,0),(19,0),(20,0)]
+def footprint(a):
+    """riga d'appoggio di ogni colonna: l'inviluppo che unisce i punti piu' bassi (ruote dietro e davanti).
+    0 dove l'auto non c'e'. Serve all'ombra, che cosi' arriva sotto la ruota anteriore."""
+    pts=[(x,int(np.nonzero(a[:,x])[0].max())) for x in range(a.shape[1]) if a[:,x].any()]
+    hull=[]
+    for p in pts:
+        while len(hull)>1 and (hull[-1][0]-hull[-2][0])*(p[1]-hull[-2][1])-(hull[-1][1]-hull[-2][1])*(p[0]-hull[-2][0])>=0: hull.pop()
+        hull.append(p)
+    out=np.zeros(a.shape[1],np.uint8); xs=[p[0] for p in hull]
+    out[xs[0]:xs[-1]+1]=np.round(np.interp(np.arange(xs[0],xs[-1]+1),xs,[p[1] for p in hull]))
+    return out
+def warp(frame,xs,side,f):
+    """side=+1: fiancata a destra di xs; -1: a sinistra. f: quanta fiancata (1 = com'e')"""
+    rgb,a=frame
+    if side<0: rgb,a=rgb[:,::-1],a[:,::-1]; xs=128-xs
+    cols=np.nonzero(a.any(0))[0]; x1=cols.max()+1; L=x1-xs
+    nl=max(1,round(L*f))
+    bot=footprint(a); rise=max(0,int(bot[xs])-int(bot[x1-6]))
+    out=np.zeros((64,160,3)); m=np.zeros((64,160),bool)
+    out[:,:xs]=rgb[:,:xs]; m[:,:xs]=a[:,:xs]
+    for u in range(nl):
+        s=xs+min(L-1,int((u+.5)*L/nl))
+        dy=int(round((1-f)*rise*(u+.5)/nl))
+        c=np.roll(rgb[:,s],dy,0); k=np.roll(a[:,s],dy,0)
+        if dy>0: k[:dy]=False
+        elif dy<0: k[dy:]=False
+        out[:,xs+u]=c; m[:,xs+u]=k
+    ys,cx=np.nonzero(m); w=cx.max()-cx.min()+1; x0=cx.min()
+    res=np.zeros((64,128,3)); rm=np.zeros((64,128),bool); o=(128-w)//2
+    res[:,o:o+w]=out[:,x0:x0+w]; rm[:,o:o+w]=m[:,x0:x0+w]
+    low=np.nonzero(rm)[0].max(); d=62-low; res=np.roll(res,d,0); rm=np.roll(rm,d,0)
+    if side<0: res,rm=res[:,::-1],rm[:,::-1]
+    return res,rm
 def car_palette(frames):
     px=np.concatenate([f[a] for f,a in frames]).astype(np.uint8)
     n=len(px)//256*256
@@ -598,7 +631,14 @@ def main():
         osm=[canvas(n,64,32,sc/2,f,m) for n,f in VIEWS]
         keep=([(250,208,70),(214,135,40)],[(208,45,42),(34,122,72),(225,150,45)],[(36,140,84),(22,90,62),(214,48,42),(156,34,38),(226,186,72),(160,124,48)])[m]
         cars.append((big,ob,osm,model_palette(big+ob+TURN[m][::4],keep)))
-    arr('u8','CARPL',np.stack([to4(f,a,c[3],2,64,64) for c in cars for f,a in c[0]]))
+    # pose intermedie dagli sprite di sterzo: per ogni auto mezza e larga a destra, poi a sinistra
+    # (36+4*modello). I due numeri sono la colonna dove la coda lascia il posto alla fiancata, a destra e a sinistra.
+    plf=[(f,a,c[3]) for c in cars for f,a in c[0]]
+    for c,(xr,xl) in zip(cars,((71,50),(75,53),(71,56))):
+        b=c[0]
+        plf+=[(f,a,c[3]) for f,a in (warp(b[1],xr,1,.5),warp(b[1],xr,1,1.4),warp(b[4],xl,-1,.5),warp(b[4],xl,-1,1.4))]
+    arr('u8','CARFOOT',np.stack([footprint(a) for f,a,p in plf]))
+    arr('u8','CARPL',np.stack([to4(f,a,p,2,64,64) for f,a,p in plf]))
     arr('u8','CARBIG',np.stack([to4(f,a,c[3],2,64,64) for c in cars for f,a in c[1]]))
     arr('u8','CARSMALL',np.stack([to4(f,a,c[3],1,64,32) for c in cars for f,a in c[2]]))
     arr('u8','CARTURN',np.stack([to4(f,a,c[3],2,64,64) for m,c in enumerate(cars) for f,a in TURN[m]]))
