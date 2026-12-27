@@ -93,7 +93,7 @@ It immediately unlocks **Lakeside** and the **HF-S** car.
 
 Lakeside can also be unlocked by winning on Mountain in Arcade mode; the HF-S is available only through the code.
 
-### WR-C password
+### Punch-Out Secret Password
 
 On the title screen or in the menus, press **SELECT three times in a row**. On the password screen, choose a digit with ← →, change it with ↑ ↓, confirm with **A** (**B** goes back), and enter:
 
